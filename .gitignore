@@ -9,3 +9,4 @@ __pycache__/
 .ipynb_checkpoints/
 
 models/simple_baseline_*/features.pt
+models/simple_baseline_*/**/*.tmp

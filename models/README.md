@@ -24,7 +24,7 @@ best.pt и last.pt — обученные веса (около 5,5 МиБ каж
 
 ## Простой baseline: frozen features + linear
 
-[Результаты эксперимента](simple_baseline_20261206/) и [отчёт](../docs/04_simple_baseline_comparison.md). На полном фиксированном разбиении обучены три линейные модели с seed 42, 123, 2026. Backbone и генератор предложений COCO YOLO11n заморожены; исходные веса и готовая food YOLO не изменены.
+[Результаты эксперимента](simple_baseline_20261207/) и [отчёт](../docs/04_simple_baseline_comparison.md). На полном фиксированном разбиении обучены три линейные модели с seed 42, 123, 2026. Backbone и генератор предложений COCO YOLO11n заморожены; исходные веса и готовая food YOLO не изменены.
 
 Test mAP50–95: **0.051169 ± 0.000299** для линейного baseline, **0.005221** для существующей YOLO11n при едином оценщике. Устойчивость по seed оценена только для линейного baseline.
 
@@ -32,4 +32,4 @@ Test mAP50–95: **0.051169 ± 0.000299** для линейного baseline, **
 - `linear_seed_*/history.csv`, `metrics.json`, `test_per_class.csv`: обучение, итоговые и поклассовые метрики.
 - `seed_metrics.csv`, `summary.csv`, `yolo_metrics.json`: индивидуальные и сводные результаты.
 - `experiment.json`, `environment.json`: настройки, версии и хеши.
-
+- `linear_seed_*/state.json`: завершение обучения, параметры запуска и контрольные суммы весов и истории.

@@ -5,12 +5,15 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
 import cv2
 import numpy as np
 import torch
+import ultralytics
 import yaml
 from torch.utils.data import DataLoader, Dataset
 from torchvision.ops import batched_nms, roi_align
@@ -19,6 +22,8 @@ from ultralytics import YOLO
 from ultralytics.engine.validator import BaseValidator
 from ultralytics.utils.metrics import DetMetrics, box_iou
 from ultralytics.utils.nms import non_max_suppression
+
+from scripts.experiment_files import artifact_valid, fingerprint, save_artifact, sha256
 
 METRICS = ("precision", "recall", "mAP50", "mAP50-95")
 FEATURE_LAYER = 16  # P3/8: 64 канала × RoIAlign 2×2 = 256 признаков.
@@ -35,6 +40,7 @@ def ordered_names(names):
 
 
 def load_records(dataset, limit=0):
+    dataset = Path(dataset).expanduser().resolve()
     config = yaml.safe_load((dataset / "data.yaml").read_text())
     names = ordered_names(config["names"])
     records, seen, digest = {}, set(), hashlib.sha256()
@@ -71,6 +77,33 @@ def load_records(dataset, limit=0):
         # Ограничение размера используется для быстрой проверки.
         records[split] = rows[:limit] if limit else rows
     return names, records, digest.hexdigest()
+
+
+def experiment_inputs(dataset, args):
+    dataset = Path(dataset).expanduser().resolve()
+    names, records, labels_hash = load_records(dataset)
+    images = hashlib.sha256()
+    for rows in tqdm(records.values(), desc="Проверка изображений", total=3):
+        for path, _ in rows:
+            images.update(str(path.relative_to(dataset)).encode() + b"\0" + sha256(path).encode())
+    inputs = {
+        "classes": names, "labels_sha256": labels_hash, "images_sha256": images.hexdigest(),
+        "data_yaml_sha256": sha256(dataset / "data.yaml"),
+        "splits_sha256": {split: sha256(dataset / f"{split}.txt") for split in records},
+        "coco_weights_sha256": sha256(args.coco_weights),
+        "food_weights_sha256": sha256(args.food_weights),
+        "parameters": {key: getattr(args, key) for key in (
+            "image_size", "proposal_conf", "nms_iou", "max_proposals",
+            "background_per_image", "eval_conf", "max_detections")},
+        "feature_layer": FEATURE_LAYER,
+        "implementation_sha256": fingerprint([inspect.getsource(obj) for obj in (
+            ordered_names, load_records, Images, collate, loader, frozen_model,
+            extract_features, DetectionMetrics, linear_predictions, evaluate_linear, evaluate_food_yolo)]),
+        "versions": {"torch": torch.__version__, "ultralytics": ultralytics.__version__,
+                     "numpy": np.__version__, "opencv": cv2.__version__, "device": str(args.device)},
+    }
+    inputs["id"] = fingerprint(inputs)
+    return names, records, inputs
 
 
 class Images(Dataset):
@@ -121,11 +154,13 @@ def frozen_model(weights, device):
 
 
 @torch.inference_mode()
-def extract_features(records, names, args, output):
+def extract_features(records, names, args, output, context):
     """На train строим обучающие примеры, на val/test используем предсказанные рамки."""
     cache_path = output / "features.pt"
-    if cache_path.exists():
+    if artifact_valid(cache_path, context):
         return torch.load(cache_path, map_location="cpu", weights_only=False)
+    if cache_path.exists():
+        print("Кэш признаков не прошёл проверку — пересчитываем.", flush=True)
     _, model = frozen_model(args.coco_weights, args.device)
     capture = {}
     hook = model.model[FEATURE_LAYER].register_forward_hook(
@@ -189,9 +224,7 @@ def extract_features(records, names, args, output):
         hook.remove()
     if any(p.requires_grad for p in model.parameters()):
         raise AssertionError("Feature extractor must remain frozen.")
-    temporary = cache_path.with_suffix(".tmp")
-    torch.save(cache, temporary)
-    temporary.replace(cache_path)
+    save_artifact(cache_path, context, lambda path: torch.save(cache, path))
     del model
     return cache
 
@@ -239,3 +272,27 @@ def evaluate_linear(head, cache, mean, std, names, args):
     for prediction, gt in zip(linear_predictions(head, cache, mean, std, args), cache["targets"]):
         metric.add(prediction, gt)
     return metric.compute(), metric
+
+
+@torch.inference_mode()
+def evaluate_food_yolo(records, names, args, output, context):
+    path = output / "yolo_metrics.json"
+    if artifact_valid(path, context):
+        return json.loads(path.read_text())
+    wrapper, model = frozen_model(args.food_weights, args.device)
+    if ordered_names(wrapper.names) != names:
+        raise ValueError("Классы весов YOLO не совпадают с классами данных.")
+    metric = DetectionMetrics(names)
+    for images, truth, content in tqdm(loader(records["test"], args), desc="YOLO: test"):
+        prediction = model(images.to(args.device).float() / 255)
+        raw = prediction[0] if isinstance(prediction, tuple) else prediction
+        detections = non_max_suppression(raw.cpu(), conf_thres=args.eval_conf,
+            iou_thres=args.nms_iou, multi_label=True, max_det=args.max_detections,
+            max_time_img=10.0)
+        for detection, gt, full_box in zip(detections, truth, content):
+            detection[:, [0, 2]] = detection[:, [0, 2]].clamp(full_box[0].item(), full_box[2].item())
+            detection[:, [1, 3]] = detection[:, [1, 3]].clamp(full_box[1].item(), full_box[3].item())
+            metric.add(detection, gt)
+    result = metric.compute()
+    save_artifact(path, context, lambda temporary: temporary.write_text(json.dumps(result, indent=2)))
+    return result
