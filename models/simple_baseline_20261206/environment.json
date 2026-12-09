@@ -1,0 +1,13 @@
+{
+  "python": "3.10.20 (main, Mar 20 2026, 00:34:16) [Clang 22.1.1 ]",
+  "platform": "macOS-15.3.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "torch": "2.14.1",
+  "device": "mps",
+  "numpy": "2.2.6",
+  "pandas": "2.3.3",
+  "torchvision": "0.29.2",
+  "opencv": "5.0.0",
+  "lock_sha256": "35c1f97dc3d4f0167a5dc46a252782d740ea601226a226551906366e891223ba",
+  "script_sha256": "2fd239ec6e6e5a5472a001f166e31428aebfadc0d228c3eba9ede78e261e6115"
+}

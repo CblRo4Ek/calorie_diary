@@ -8,6 +8,8 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 
+models/simple_baseline_*/features.pt
+models/simple_baseline_*/**/*.tmp
 .DS_Store
 docs/latex/*.aux
 docs/latex/*.log
