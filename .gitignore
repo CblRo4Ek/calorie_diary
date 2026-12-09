@@ -10,3 +10,9 @@ __pycache__/
 
 models/simple_baseline_*/features.pt
 models/simple_baseline_*/**/*.tmp
+.DS_Store
+docs/latex/*.aux
+docs/latex/*.log
+docs/latex/*.out
+docs/latex/*.synctex.gz
+docs/latex/*.pdf
