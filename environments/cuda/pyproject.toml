@@ -1,0 +1,31 @@
+[project]
+name = "calorie-diary-cuda"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "calorie-diary",
+    "torch==2.10.0+cu128",
+    "torchvision==0.25.0+cu128",
+    "albumentations==2.0.8",
+    "filelock",
+    "opencv-python>=4.9.0.80",
+]
+
+[tool.uv]
+package = false
+environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+# Albumentations and albucore can use the cv2 module installed for Ultralytics.
+exclude-dependencies = ["opencv-python-headless"]
+
+[tool.uv.sources]
+calorie-diary = { path = "../..", package = false }
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

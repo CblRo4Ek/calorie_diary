@@ -8,9 +8,18 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 
+models/simple_baseline_*/features.pt
+models/simple_baseline_*/**/*.tmp
 .DS_Store
 docs/latex/*.aux
 docs/latex/*.log
 docs/latex/*.out
 docs/latex/*.synctex.gz
 docs/latex/*.pdf
+
+# Храним в Git конфигурацию CUDA, а созданные окружения игнорируем.
+/environments/*
+!/environments/cuda/
+/environments/cuda/*
+!/environments/cuda/pyproject.toml
+!/environments/cuda/uv.lock

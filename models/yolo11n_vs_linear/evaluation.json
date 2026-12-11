@@ -1,0 +1,25 @@
+{
+  "test_images": 3272,
+  "test_img_sha256": "650f51b444c6c0671981ffb0af9d0cf2c22bc520b42e8ca079d96f555bf36b33",
+  "split_sha256": {
+    "train": "b4c7a35eb082d10d40774418d342ac80449c971f6e7437c32cc1a1cea2c87d90",
+    "val": "e9f07f762716d73c6cf6f9a4bf27c834a24ac970d788b389d9dcb67c13281fa5",
+    "test": "879e11c58caad9ed9a519d8feaf44090ebe69445cdf1e03fb7b4b7bf185c6b56"
+  },
+  "labels_sha256": "96a5a3a2b0ea850fb390b016d28c766755dd1cf64af9543d974dc3f0c8a0e7f1",
+  "linear_training_labels_sha256": "2768806787b7a1d81c9634d18d510901a65e0591e22d53630fbe5fa4e051e9c0",
+  "manifest_sha256": "9fac49469a9ca360bbc4092ee23a9d195228507aa7b032207b6e2346b8f6cc85",
+  "torch": "2.15.0",
+  "device": "mps",
+  "config": {
+    "image_size": 640,
+    "image_batch": 8,
+    "max_proposals": 100,
+    "proposal_conf": 0.01,
+    "eval_conf": 0.001,
+    "nms_iou": 0.7,
+    "max_detections": 300
+  },
+  "evaluator_sha256": "c7f19f28d6e9b85d4476dc774a31482d2b580721583cce0090abdcb1bdfa9759",
+  "coco_weights_sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+}
