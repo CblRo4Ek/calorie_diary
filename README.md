@@ -220,3 +220,43 @@ uv run --locked python -m app.inference tests/fixtures/apple.jpg
 [Инструкция по запуску и проверке](docs/inference.md) · [Контракт POST /forward](docs/forward_api.md)
 
 Для визуальной проверки команда сохраняет фото с рамками, названиями и уверенностью в каталоге `data/inference_check/`. Для примера выше первый результат — `apple_result.png`.
+
+### HTTP API
+
+Из корня проекта запустите FastAPI с одним процессом. При старте сервис загружает YOLO11n на CPU.
+
+```bash
+uv sync --locked
+uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Откройте [Swagger UI](http://127.0.0.1:8000/docs) или [схему OpenAPI](http://127.0.0.1:8000/openapi.json). Версию и параметры модели можно проверить через [GET /info](http://127.0.0.1:8000/info).
+
+| Маршрут | Доступ | Результат |
+|---|---|---|
+| `GET /info` | Публичный | Версии приложения и модели, устройство, число классов и форматы фото |
+| `GET /health` | Публичный | `200`, если модель загружена и БД отвечает на `SELECT 1`. Иначе `503` с состоянием компонентов |
+| `POST /forward` | Bearer JWT | `201` после сохранения результата, включая фото без обнаружений |
+| `GET /stats` | Bearer JWT | Число сохранённых распознаваний, p50 и p95 в миллисекундах |
+
+**До подключения общего бэкенда** работают Swagger и `/info`. При отсутствии БД `/health` возвращает `503`. Без токена защищённые маршруты отвечают `401`, с токеном при отсутствии модуля авторизации — `503`. Для локальной проверки полного маршрута используйте тесты ниже. Зависимости для авторизации и сохранения подменяются только в тестах.
+
+После подключения модулей БД и JWT получите токен через `POST /auth/login` и вставьте его в **Authorize** в Swagger. Для [POST /forward](docs/forward_api.md) выберите в поле `file` один JPEG или PNG до 10 МиБ. Для проверки через терминал задайте переменную окружения `TOKEN` с полученным JWT.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -F "file=@tests/fixtures/apple.jpg" http://127.0.0.1:8000/forward
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8000/stats
+```
+
+Статистика агрегируется по всем оставшимся в БД записям `predictions`. Удаление истории меняет выборку. Время `duration_ms` включает декодирование и инференс, исключает передачу файла и запись в БД. При пустой истории ответ равен `{"requests_count":0,"p50_ms":null,"p95_ms":null}`.
+
+#### Проверка API
+
+```bash
+uv run --locked pytest -q
+uv run --locked ruff check app tests
+uv run --locked ruff format --check app tests/conftest.py tests/test_api_forward.py tests/test_api_service.py
+uv run --locked mypy app tests/conftest.py tests/test_api_forward.py tests/test_api_service.py
+```
+
+TestClient отправляет настоящую фотографию и белый PNG в YOLO11n. Для проверки расчёта перцентилей задайте `TEST_DATABASE_URL` в формате `postgresql+psycopg://user:password@localhost:5432/test_db` с доступом к отдельной тестовой PostgreSQL. Тест использует временную таблицу в своей сессии. Без этой переменной пропускается только проверка SQL на PostgreSQL.
