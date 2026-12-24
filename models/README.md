@@ -31,3 +31,13 @@ Test mAP50–95: **0.051169 ± 0.000299** для линейного baseline, **
 - `seed_metrics.csv`, `summary.csv`, `yolo_metrics.json`: индивидуальные и сводные результаты.
 - `experiment.json`, `environment.json`: настройки, версии и хеши.
 - `linear_seed_*/state.json`: завершение обучения, параметры запуска и контрольные суммы весов и истории.
+
+## Инференс на CPU
+
+Приложение читает оригинальные веса [`yolo11n_food_5e_seed73/best.pt`](yolo11n_food_5e_seed73/best.pt) и сверяет SHA-256 файла при запуске. YOLO11n обучена на 417 классах FPB + MyFoodRepo с размером входа 640.
+
+| Версия | Запуск | SHA-256 |
+|---|---|---|
+| `yolo11n-5e-s73` | 5 эпох, seed 73, [метрики](yolo11n_vs_linear/test_metrics.csv) | `38a24a33e4b6a8baafba90a15b77d70032b55f5cc2f36cdd4297dde0bcddddb0` |
+
+Исходный запуск — `data/runs/yolo11n_long_5e/p100_s73/weights/best.pt`. Проверены параметры обучения в файле и совпадение SHA-256 с сохранёнными метриками. [Как проверить веса и инференс](../docs/inference.md#проверка-весов).
