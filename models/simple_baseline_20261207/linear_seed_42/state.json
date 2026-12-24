@@ -1,0 +1,17 @@
+{
+  "status": "complete",
+  "context": {
+    "inputs": "c477b73ec0eed4446367853224addc547d478b2af868ed7b114b77671778e21d",
+    "seed": 42,
+    "epochs": 20,
+    "batch_size": 1024,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "validate_every": 5,
+    "training_source_sha256": "c6ee858ae770c875b3f33b37ed7cd62bf8cde1421aa1baa35b144bfb8f7f9b19"
+  },
+  "files": {
+    "best.pt": "36e9df938fe6eeb12f071e92321524c28dce67caf327bcb687260fee18b2e883",
+    "history.csv": "b870476dd6a3d750680232b647269fed6e951bcbe93f682f753b06fc7c241e11"
+  }
+}
