@@ -220,3 +220,82 @@ uv run --locked python -m app.inference tests/fixtures/apple.jpg
 [Инструкция по запуску и проверке](docs/inference.md) · [Контракт POST /forward](docs/forward_api.md)
 
 Для визуальной проверки команда сохраняет фото с рамками, названиями и уверенностью в каталоге `data/inference_check/`. Для примера выше первый результат — `apple_result.png`.
+
+### HTTP API
+
+- В FastAPI добавили регистрацию и вход по паролю. Для хеширования паролей используется Argon2, для авторизации — JWT.
+- Результаты распознавания сохраняются в PostgreSQL, даже если модель не нашла продуктов. Исходные фотографии не хранятся.
+- В личной истории доступны фильтры по датам и продуктам, постраничный просмотр и удаление всех записей.
+- Docker Compose запускает PostgreSQL и API. Перед стартом приложения Alembic автоматически применяет миграции.
+- Интеграционные тесты проверяют авторизацию, сохранение результатов и изоляцию истории пользователей.
+
+#### Запуск в Docker Compose
+
+Выполните команды из корня проекта в PowerShell с установленными Docker Compose, `uv` и `curl.exe`. При первом запуске команды создадут `.env` со случайными паролем PostgreSQL и ключом JWT. Если `.env` уже существует, Compose использует его настройки.
+
+```powershell
+if (!(Test-Path .env)) {
+    $password = uv run --no-project python -c "import secrets; print(secrets.token_hex(24))"
+    $key = uv run --no-project python -c "import secrets; print(secrets.token_hex(32))"
+    (Get-Content .env.example -Raw).Replace('change_me', $password).Replace('replace_with_random_secret', $key) |
+        Set-Content .env -Encoding ascii
+}
+docker compose up -d --build --wait
+```
+
+Compose применяет `alembic upgrade head` на пустой базе. Веса YOLO11n уже входят в репозиторий. Для первого запроса достаточно зарегистрировать пользователя. При стандартных портах откройте [Swagger UI](http://127.0.0.1:8000/docs) или выполните пример ниже.
+
+#### Проверка POST /forward
+
+В том же окне PowerShell создайте пользователя, получите JWT и отправьте тестовую фотографию через `curl`.
+
+```powershell
+$api = 'http://127.0.0.1:8000'
+$credentials = @{
+    username = "demo_$([guid]::NewGuid().ToString('N'))"
+    password = [guid]::NewGuid().ToString('N')
+} | ConvertTo-Json
+$params = @{ Method = 'Post'; ContentType = 'application/json'; Body = $credentials }
+Invoke-RestMethod "$api/auth/register" @params
+$token = (Invoke-RestMethod "$api/auth/login" @params).access_token
+curl.exe -i -H "Authorization: Bearer $token" -F "file=@tests/fixtures/apple.jpg" "$api/forward"
+```
+
+Ожидаемый ответ — **HTTP 201 Created**. Каждый запрос получает новый `prediction_id`. Значение `confidence` может немного отличаться.
+
+```json
+{
+  "model_version": "yolo11n-5e-s73",
+  "image_width": 1024,
+  "image_height": 1024,
+  "detections": [
+    {
+      "class_id": 176,
+      "label": "apple",
+      "confidence": 0.9128109812736511,
+      "bbox": {"x_min": 175, "y_min": 281, "x_max": 754, "y_max": 862}
+    }
+  ],
+  "prediction_id": "3ef62faa-2e9b-4f41-bd6f-fb0708cec6b1"
+}
+```
+
+#### Полный прогон тестов с PostgreSQL
+
+При работающем Compose один раз создайте отдельную базу для тестов в том же контейнере. Команда использует имя пользователя из `.env.example`.
+
+```powershell
+docker compose exec -T db createdb -U calorie_user calorie_test
+```
+
+Для каждого прогона выполните в PowerShell следующие команды. Они включают UTF-8 для чтения ноутбуков в Windows и задают адрес тестовой БД для локального процесса pytest.
+
+```powershell
+$env:PYTHONUTF8 = '1'
+$env:TEST_DATABASE_URL = uv run --locked python -c "from dotenv import dotenv_values; c=dotenv_values('.env'); print(c['DATABASE_URL'].replace('@db:5432/', '@127.0.0.1:' + c['POSTGRES_PORT'] + '/').rsplit('/', 1)[0] + '/calorie_test')"
+uv run --locked pytest -q
+```
+
+Без `TEST_DATABASE_URL` pytest пропускает интеграционные проверки PostgreSQL. Тесты через TestClient проверяют описание сервиса (`GET /info`), успешное распознавание (`201`), ошибку валидации (`422`) и отказ в доступе без действительного JWT (`401`).
+
+[Подробная инструкция для Bash и локального запуска](docs/api.md)

@@ -1,0 +1,8 @@
+**
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!alembic/**/*.py
+!alembic/script.py.mako
+!app/**/*.py
+!models/yolo11n_food_5e_seed73/best.pt
